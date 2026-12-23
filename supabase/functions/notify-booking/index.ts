@@ -2,14 +2,14 @@
 // Despliegue:
 //   supabase secrets set RESEND_API_KEY=re_xxxxxxxxx
 //   supabase secrets set STUDIO_NOTIFY_EMAIL=elquartostudio@gmail.com
-//   supabase secrets set RESEND_FROM_EMAIL="Quarto Studio <onboarding@resend.dev>"
+//   supabase secrets set RESEND_FROM_EMAIL="Quarto Studio <reservas@elquartostudio.com>"
 //   supabase functions deploy notify-booking --no-verify-jwt
 //
 // Seguridad:
 //   - Verifica en PostgreSQL (via service_role) que bookingCode exista realmente
 //     en public.bookings y que no haya sido notificado previamente (notified_at is null).
-//   - Construye el correo usando exclusivamente los datos guardados en la base de datos
-//     para impedir correos falsos o manipulados desde el cliente.
+//   - Construye ambos correos (dueño + cliente) exclusivamente desde los datos guardados
+//     en la base de datos para impedir correos falsos o manipulados desde el cliente.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -18,6 +18,12 @@ const corsHeaders = {
   'Access-Control-Allow-Headers':
     'authorization, x-client-info, apikey, content-type',
 };
+
+const STUDIO_WHATSAPP_DIGITS = '18096609774';
+const STUDIO_WHATSAPP_DISPLAY = '+1 (809) 660-9774';
+const STUDIO_ADDRESS =
+  'Av. John F. Kennedy, Plaza Metropolitana, local 226A, Santo Domingo, RD';
+const ADMIN_URL = 'https://elquartostudio.com/admin';
 
 interface AddonItem {
   name: string;
@@ -75,6 +81,31 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+async function sendResendEmail(
+  apiKey: string,
+  payload: {
+    from: string;
+    to: string[];
+    reply_to?: string;
+    subject: string;
+    html: string;
+  }
+): Promise<{ ok: boolean; id?: string; error?: unknown }> {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return { ok: false, error: data };
+  }
+  return { ok: true, id: data?.id };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -88,7 +119,7 @@ Deno.serve(async (req: Request) => {
       Deno.env.get('STUDIO_NOTIFY_EMAIL') || 'elquartostudio@gmail.com';
     const fromEmail =
       Deno.env.get('RESEND_FROM_EMAIL') ||
-      'Quarto Studio Reservas <onboarding@resend.dev>';
+      'Quarto Studio <reservas@elquartostudio.com>';
 
     if (!resendApiKey) {
       return jsonResponse(
@@ -155,7 +186,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ ok: true, alreadyNotified: true }, 200);
     }
 
-    // 4. Construir correo exclusivamente desde los datos verificados en PostgreSQL
+    // 4. Construir correos exclusivamente desde los datos verificados en PostgreSQL
     const lead = bookings[0];
     const addons = Array.isArray(lead.addons) ? lead.addons : [];
 
@@ -185,20 +216,29 @@ Deno.serve(async (req: Request) => {
         : '<li style="color:#6D7094;">Sin adicionales seleccionados</li>';
 
     const phoneDigits = cleanPhoneDigits(lead.customer_phone);
-    const whatsappHref = phoneDigits
-      ? `https://wa.me/${phoneDigits}`
+    const ownerToCustomerWa = phoneDigits
+      ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(
+          `Hola ${lead.customer_name}, te escribimos de Quarto Studio sobre tu reserva ${lead.booking_code} (${lead.plan_name}).`
+        )}`
       : undefined;
+
+    const customerToStudioWa = `https://wa.me/${STUDIO_WHATSAPP_DIGITS}?text=${encodeURIComponent(
+      `Hola Quarto Studio, acabo de apartar mi horario con el código ${lead.booking_code} (${lead.plan_name} · ${lead.booking_date} ${formatMinute12h(
+        lead.start_minute
+      )}). Quedo atento(a) para enviar el depósito de confirmación.`
+    )}`;
 
     const categoryLabel =
       lead.service_category === 'podcast'
         ? 'Producción de Podcast'
         : 'Renta de Estudio';
 
-    const subject = `Nueva reserva ${lead.booking_code} · ${lead.plan_name} (${lead.booking_date} ${formatMinute12h(
+    // --- A) CORREO AL DUEÑO ---
+    const ownerSubject = `Nueva reserva ${lead.booking_code} · ${lead.plan_name} (${lead.booking_date} ${formatMinute12h(
       lead.start_minute
     )})`;
 
-    const html = `
+    const ownerHtml = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#F7F7FA; padding:24px; color:#161455;">
         <div style="max-width:600px; margin:0 auto; background:#FFFFFF; border:1px solid #E4E6F2;">
           <div style="background:#161455; padding:28px 32px; color:#FFFFFF;">
@@ -231,15 +271,18 @@ Deno.serve(async (req: Request) => {
               }
             </div>
 
-            ${
-              whatsappHref
-                ? `<div style="margin-bottom:24px;">
-                    <a href="${whatsappHref}" style="display:inline-block; background:#45b6a4; color:#FFFFFF; text-decoration:none; font-weight:700; padding:12px 20px; font-size:13px; letter-spacing:0.6px; text-transform:uppercase;">
+            <div style="margin-bottom:24px;">
+              ${
+                ownerToCustomerWa
+                  ? `<a href="${ownerToCustomerWa}" style="display:inline-block; background:#45b6a4; color:#FFFFFF; text-decoration:none; font-weight:700; padding:12px 18px; font-size:12px; letter-spacing:0.6px; text-transform:uppercase; margin-right:10px; margin-bottom:8px;">
                       Escribir por WhatsApp al cliente
-                    </a>
-                  </div>`
-                : ''
-            }
+                    </a>`
+                  : ''
+              }
+              <a href="${ADMIN_URL}" style="display:inline-block; background:#161455; color:#FFFFFF; text-decoration:none; font-weight:700; padding:12px 18px; font-size:12px; letter-spacing:0.6px; text-transform:uppercase; margin-bottom:8px;">
+                Gestionar en /admin
+              </a>
+            </div>
 
             <h2 style="margin:0 0 12px; font-size:13px; letter-spacing:1px; text-transform:uppercase; color:#6F7294;">Detalle económico</h2>
             <ul style="margin:0 0 16px; padding-left:18px; font-size:14px; color:#34365C;">
@@ -252,31 +295,80 @@ Deno.serve(async (req: Request) => {
             </div>
 
             <p style="margin:20px 0 0; font-size:12px; color:#6F7294;">
-              Estado actual en calendario: <strong>Pendiente de depósito</strong>. Actualiza el estado a <code>confirmed</code> o <code>cancelled</code> en Supabase una vez gestionado el depósito.
+              Estado actual: <strong>Pendiente de depósito</strong>. Puedes confirmar el depósito o cancelar para liberar el horario desde <a href="${ADMIN_URL}" style="color:#161455;">${ADMIN_URL}</a>.
             </p>
           </div>
         </div>
       </div>
     `;
 
-    const resendRes = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [studioEmail],
-        reply_to: lead.customer_email,
-        subject,
-        html,
-      }),
+    // --- B) CORREO DE CONFIRMACIÓN AL CLIENTE ---
+    const customerSubject = `Pre-reserva recibida ${lead.booking_code} · Quarto Studio`;
+
+    const customerHtml = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background:#F7F7FA; padding:24px; color:#161455;">
+        <div style="max-width:600px; margin:0 auto; background:#FFFFFF; border:1px solid #E4E6F2;">
+          <div style="background:#161455; padding:28px 32px; color:#FFFFFF;">
+            <p style="margin:0; font-size:11px; letter-spacing:1.4px; text-transform:uppercase; color:#45b6a4; font-weight:700;">
+              QUARTO STUDIO · COMPROBANTE DE PRE-RESERVA
+            </p>
+            <h1 style="margin:10px 0 6px; font-size:24px; color:#FFFFFF;">
+              ¡Gracias, ${escapeHtml(lead.customer_name)}!
+            </h1>
+            <p style="margin:0; font-size:13px; color:#C5C8E8;">
+              Código de reserva: <strong>${escapeHtml(lead.booking_code)}</strong>
+            </p>
+          </div>
+
+          <div style="padding:28px 32px;">
+            <p style="margin:0 0 20px; font-size:14px; line-height:1.6; color:#34365C;">
+              Hemos apartado temporalmente tu horario en <strong>Quarto Studio</strong>. Para confirmar tu reserva definitivamente, envíanos un mensaje por WhatsApp para coordinar el depósito de confirmación.
+            </p>
+
+            <h2 style="margin:0 0 10px; font-size:13px; letter-spacing:1px; text-transform:uppercase; color:#6F7294;">Resumen de tu reserva</h2>
+            <div style="background:#F7F7FA; padding:16px 18px; margin-bottom:20px; font-size:14px; color:#161455;">
+              <p style="margin:0 0 8px;"><strong>Plan:</strong> ${escapeHtml(lead.plan_name)} (${categoryLabel})</p>
+              <ul style="margin:6px 0 0; padding-left:18px;">
+                ${sessionsHtml}
+              </ul>
+            </div>
+
+            <h2 style="margin:0 0 10px; font-size:13px; letter-spacing:1px; text-transform:uppercase; color:#6F7294;">Adicionales y subtotal</h2>
+            <ul style="margin:0 0 14px; padding-left:18px; font-size:14px; color:#34365C;">
+              ${addonsHtml}
+            </ul>
+
+            <div style="border-top:2px solid #161455; padding-top:14px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:baseline;">
+              <span style="font-size:14px; font-weight:600; color:#161455;">Subtotal estimado (*impuestos no incluidos)</span>
+              <span style="font-size:22px; font-weight:800; color:#161455; margin-left:12px;">${formatRD(lead.subtotal_rd)}</span>
+            </div>
+
+            <div style="margin-bottom:24px;">
+              <a href="${customerToStudioWa}" style="display:inline-block; background:#45b6a4; color:#FFFFFF; text-decoration:none; font-weight:700; padding:14px 22px; font-size:13px; letter-spacing:0.6px; text-transform:uppercase;">
+                Confirmar depósito por WhatsApp
+              </a>
+            </div>
+
+            <div style="border-top:1px solid #E4E6F2; padding-top:16px; font-size:12px; line-height:1.6; color:#6F7294;">
+              <p style="margin:0 0 6px;"><strong>Dirección:</strong> ${STUDIO_ADDRESS}</p>
+              <p style="margin:0 0 6px;"><strong>WhatsApp:</strong> ${STUDIO_WHATSAPP_DISPLAY} · <strong>Correo:</strong> ${escapeHtml(studioEmail)}</p>
+              <p style="margin:0;">Si necesitas cambiar o cancelar tu sesión, escríbenos por WhatsApp indicando tu código <strong>${escapeHtml(lead.booking_code)}</strong>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 5. Enviar ambos correos (dueño + cliente)
+    const ownerRes = await sendResendEmail(resendApiKey, {
+      from: fromEmail,
+      to: [studioEmail],
+      reply_to: lead.customer_email,
+      subject: ownerSubject,
+      html: ownerHtml,
     });
 
-    const resendData = await resendRes.json();
-
-    if (!resendRes.ok) {
+    if (!ownerRes.ok) {
       // Liberar notified_at para permitir reintento si Resend fallo temporalmente
       await admin
         .from('bookings')
@@ -286,14 +378,36 @@ Deno.serve(async (req: Request) => {
 
       return jsonResponse(
         {
-          error: 'Error enviando correo con Resend',
-          details: resendData,
+          error: 'Error enviando correo al estudio con Resend',
+          details: ownerRes.error,
         },
         502
       );
     }
 
-    return jsonResponse({ ok: true, id: resendData.id }, 200);
+    let customerEmailSent = false;
+    let customerEmailError: unknown = undefined;
+    if (lead.customer_email && lead.customer_email.trim()) {
+      const custRes = await sendResendEmail(resendApiKey, {
+        from: fromEmail,
+        to: [lead.customer_email.trim()],
+        reply_to: studioEmail,
+        subject: customerSubject,
+        html: customerHtml,
+      });
+      customerEmailSent = custRes.ok;
+      if (!custRes.ok) customerEmailError = custRes.error;
+    }
+
+    return jsonResponse(
+      {
+        ok: true,
+        ownerEmailId: ownerRes.id,
+        customerEmailSent,
+        ...(customerEmailError ? { customerEmailError } : {}),
+      },
+      200
+    );
   } catch (err) {
     return jsonResponse(
       {
