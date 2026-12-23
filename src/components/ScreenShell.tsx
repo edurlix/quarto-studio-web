@@ -23,7 +23,7 @@ interface ScreenShellProps {
 const NAV_LINKS = [
   { label: 'Inicio', path: '/' as const },
   { label: 'Espacio', path: '/espacio' as const },
-  { label: 'Servicios', path: '/servicios' as const },
+  { label: 'Producción', path: '/produccion' as const },
   { label: 'Tarifas', path: '/planes' as const },
   { label: 'Info', path: '/contacto' as const },
 ];

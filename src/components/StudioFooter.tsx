@@ -53,10 +53,10 @@ export function StudioFooter() {
               <Text style={styles.linkText}>El Espacio</Text>
             </Pressable>
             <Pressable
-              onPress={() => router.push('/servicios')}
+              onPress={() => router.push('/produccion')}
               style={styles.linkBtn}
             >
-              <Text style={styles.linkText}>Servicios</Text>
+              <Text style={styles.linkText}>Producción</Text>
             </Pressable>
             <Pressable
               onPress={() => router.push('/planes')}

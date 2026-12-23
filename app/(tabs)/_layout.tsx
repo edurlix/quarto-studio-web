@@ -54,9 +54,9 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="servicios"
+        name="produccion"
         options={{
-          title: 'Servicios',
+          title: 'Producción',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? 'videocam' : 'videocam-outline'}

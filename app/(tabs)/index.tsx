@@ -101,10 +101,10 @@ export default function HomeScreen() {
         'service_audiovisual',
         SERVICE_DEFAULT_IMAGES.audiovisual
       ),
-      meta: 'Servicios',
+      meta: 'Graba con nosotros',
       cta: 'Ver servicio y cotizar →',
       accent: Theme.colors.yellow,
-      target: { pathname: '/servicios' as const },
+      target: { pathname: '/produccion' as const },
     },
   ];
 
