@@ -102,7 +102,7 @@ export const STUDIO_PHOTOS: StudioPhoto[] = [
     area: 'Podcast',
     tag: 'podcast',
     description:
-      'Set acústico, tratamiento de sonido, mesa de conversación y capacidad hasta 4 micrófonos y 3 cámaras.',
+      'Set acústico con tratamiento de sonido, mesa de conversación y capacidad hasta 4 micrófonos y 3 cámaras.',
     source: require('../../assets/images/studio/podcast.jpg'),
     aspectRatio: 16 / 9,
   },
