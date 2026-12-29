@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Image,
   Modal,
+  PanResponder,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -25,56 +27,134 @@ export function PhotoLightbox({
   onClose,
   onChangeIndex,
 }: PhotoLightboxProps) {
-  const { width, height } = useResponsive();
-  if (activeIndex === null || !photos[activeIndex]) return null;
+  const { width, height, isMobile } = useResponsive();
+  const visible = activeIndex !== null && Boolean(photos[activeIndex ?? -1]);
+  const indexRef = useRef(activeIndex);
+  const countRef = useRef(photos.length);
+  indexRef.current = activeIndex;
+  countRef.current = photos.length;
+
+  const goPrev = () => {
+    const index = indexRef.current;
+    const count = countRef.current;
+    if (index === null || count === 0) return;
+    onChangeIndex((index - 1 + count) % count);
+  };
+
+  const goNext = () => {
+    const index = indexRef.current;
+    const count = countRef.current;
+    if (index === null || count === 0) return;
+    onChangeIndex((index + 1) % count);
+  };
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+      if (event.key === 'ArrowLeft') goPrev();
+      if (event.key === 'ArrowRight') goNext();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, onClose]);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_evt, gesture) =>
+          Math.abs(gesture.dx) > 12 &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        onPanResponderRelease: (_evt, gesture) => {
+          if (gesture.dx <= -40) goNext();
+          else if (gesture.dx >= 40) goPrev();
+        },
+      }),
+    [onChangeIndex]
+  );
+
+  if (!visible || activeIndex === null) return null;
 
   const photo = photos[activeIndex];
-  const goPrev = () =>
-    onChangeIndex((activeIndex - 1 + photos.length) % photos.length);
-  const goNext = () => onChangeIndex((activeIndex + 1) % photos.length);
+  const imageWidth = isMobile
+    ? Math.max(240, width - 24)
+    : Math.min(width - 160, 1180);
+  const imageHeight = Math.min(height * (isMobile ? 0.72 : 0.78), isMobile ? 640 : 760);
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <View style={styles.topBar}>
           <Text style={styles.counter}>
-            0{activeIndex + 1} / 0{photos.length} · {photo.area.toUpperCase()}
+            {String(activeIndex + 1).padStart(2, '0')} /{' '}
+            {String(photos.length).padStart(2, '0')}
           </Text>
           <Pressable onPress={onClose} style={styles.closeBtn}>
             <Ionicons name="close" size={24} color={Theme.colors.white} />
           </Pressable>
         </View>
 
-        <View style={styles.stage}>
-          <Pressable onPress={goPrev} style={styles.arrowBtn}>
-            <Ionicons
-              name="chevron-back"
-              size={24}
-              color={Theme.colors.white}
+        <View style={styles.stage} {...panResponder.panHandlers}>
+          {!isMobile && (
+            <Pressable onPress={goPrev} style={styles.arrowBtn}>
+              <Ionicons
+                name="chevron-back"
+                size={26}
+                color={Theme.colors.white}
+              />
+            </Pressable>
+          )}
+
+          <View style={styles.imageWrap}>
+            <Image
+              source={photo.source}
+              resizeMode="contain"
+              style={{
+                width: imageWidth,
+                height: imageHeight,
+              }}
             />
-          </Pressable>
+            {isMobile && (
+              <>
+                <Pressable
+                  onPress={goPrev}
+                  style={[styles.arrowBtn, styles.arrowOverlay, styles.arrowLeft]}
+                >
+                  <Ionicons
+                    name="chevron-back"
+                    size={26}
+                    color={Theme.colors.white}
+                  />
+                </Pressable>
+                <Pressable
+                  onPress={goNext}
+                  style={[
+                    styles.arrowBtn,
+                    styles.arrowOverlay,
+                    styles.arrowRight,
+                  ]}
+                >
+                  <Ionicons
+                    name="chevron-forward"
+                    size={26}
+                    color={Theme.colors.white}
+                  />
+                </Pressable>
+              </>
+            )}
+          </View>
 
-          <Image
-            source={photo.source}
-            resizeMode="contain"
-            style={{
-              width: Math.min(width - 110, 1000),
-              height: Math.min(height * 0.66, 660),
-            }}
-          />
-
-          <Pressable onPress={goNext} style={styles.arrowBtn}>
-            <Ionicons
-              name="chevron-forward"
-              size={24}
-              color={Theme.colors.white}
-            />
-          </Pressable>
-        </View>
-
-        <View style={styles.captionBox}>
-          <Text style={styles.captionTitle}>{photo.title}</Text>
-          <Text style={styles.captionDesc}>{photo.description}</Text>
+          {!isMobile && (
+            <Pressable onPress={goNext} style={styles.arrowBtn}>
+              <Ionicons
+                name="chevron-forward"
+                size={26}
+                color={Theme.colors.white}
+              />
+            </Pressable>
+          )}
         </View>
       </View>
     </Modal>
@@ -84,15 +164,17 @@ export function PhotoLightbox({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(14, 12, 58, 0.96)',
-    padding: 28,
+    backgroundColor: Theme.colors.navyDark,
+    paddingHorizontal: 12,
+    paddingVertical: 20,
     justifyContent: 'space-between',
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 10,
+    paddingTop: 8,
+    paddingHorizontal: 8,
   },
   counter: {
     fontFamily: Theme.fonts.mono,
@@ -110,10 +192,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stage: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 14,
+    gap: 12,
+  },
+  imageWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   arrowBtn: {
     width: 44,
@@ -121,27 +209,19 @@ const styles = StyleSheet.create({
     borderRadius: Theme.radius.xs,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(14, 12, 58, 0.72)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  captionBox: {
-    maxWidth: 680,
-    alignSelf: 'center',
-    alignItems: 'center',
-    paddingBottom: 14,
+  arrowOverlay: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -22,
   },
-  captionTitle: {
-    fontFamily: Theme.fonts.display,
-    color: Theme.colors.white,
-    fontSize: 20,
-    textAlign: 'center',
+  arrowLeft: {
+    left: 4,
   },
-  captionDesc: {
-    fontFamily: Theme.fonts.body,
-    color: Theme.colors.textOnNavyMuted,
-    fontSize: 14,
-    lineHeight: 22,
-    textAlign: 'center',
-    marginTop: 8,
+  arrowRight: {
+    right: 4,
   },
 });

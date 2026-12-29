@@ -1,12 +1,10 @@
 import { PhotoLightbox } from '@/src/components/PhotoLightbox';
 import { ScreenShell } from '@/src/components/ScreenShell';
 import { useStudioContent } from '@/src/context/StudioContentContext';
-import {
-  type StudioPhoto
-} from '@/src/data/studioData';
+import { type StudioPhoto } from '@/src/data/studioData';
 import { useResponsive } from '@/src/hooks/useResponsive';
 import { Theme } from '@/src/theme/theme';
-import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -20,10 +18,11 @@ const FILTERS: { id: FilterTag; label: string }[] = [
   { id: 'lounge', label: 'Lounge y Acceso' },
 ];
 
+const GRID_PHOTO_LIMIT = 8;
+
 export default function SpaceScreen() {
-  const router = useRouter();
-  const { isDesktop, horizontalPadding } = useResponsive();
-  const { photos, addons } = useStudioContent();
+  const { width, isDesktop, isTablet, horizontalPadding } = useResponsive();
+  const { photos } = useStudioContent();
   const [activeFilter, setActiveFilter] = useState<FilterTag>('all');
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
@@ -31,6 +30,25 @@ export default function SpaceScreen() {
     if (activeFilter === 'all') return photos;
     return photos.filter((p) => p.tag === activeFilter);
   }, [activeFilter, photos]);
+
+  const gridPhotos = useMemo(
+    () => filteredPhotos.slice(0, GRID_PHOTO_LIMIT),
+    [filteredPhotos]
+  );
+
+  const columns = isDesktop ? 4 : isTablet ? 3 : 2;
+  const gap = isDesktop ? 10 : 8;
+  const innerWidth =
+    Math.min(width, Theme.maxWidth) - horizontalPadding * 2;
+  const tileSize = Math.max(
+    120,
+    (innerWidth - gap * (columns - 1)) / columns
+  );
+
+  const openLightbox = (index: number) => {
+    if (filteredPhotos.length === 0) return;
+    setLightboxIdx(index);
+  };
 
   return (
     <ScreenShell>
@@ -43,17 +61,15 @@ export default function SpaceScreen() {
           },
         ]}
       >
-        {/* Header */}
         <Text style={styles.monoEyebrow}>EL ESPACIO · QUARTO STUDIO</Text>
         <Text style={[styles.title, isDesktop && styles.titleDesktop]}>
-          Áreas reales, listas para producir.
+          Áreas ideales, listas para producir.
         </Text>
         <Text style={styles.subtitle}>
           Ciclorama blanco, set principal con portafondos, espacio acústico de
           podcast y recepción lounge.
         </Text>
 
-        {/* Minimal Underlined Filter Bar */}
         <View style={styles.filterBar}>
           {FILTERS.map((f) => {
             const active = activeFilter === f.id;
@@ -79,67 +95,52 @@ export default function SpaceScreen() {
           })}
         </View>
 
-        {/* Spacious Gallery Spreads */}
-        <View style={styles.galleryStack}>
-          {filteredPhotos.map((photo, idx) => (
-            <View
-              key={photo.id}
-              style={[
-                styles.galleryItem,
-                isDesktop && styles.galleryItemDesktop,
-              ]}
-            >
-              <Pressable
-                onPress={() => setLightboxIdx(idx)}
-                style={[
-                  styles.galleryPhotoCol,
-                  isDesktop && styles.galleryPhotoColDesktop,
-                ]}
-              >
-                <Image
-                  source={photo.source}
+        {filteredPhotos.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyText}>
+              Todavía no hay fotos en esta pestaña.
+            </Text>
+          </View>
+        ) : (
+          <View style={[styles.photoGrid, { gap }]}>
+            {gridPhotos.map((photo, idx) => {
+              const isLastTile = idx === gridPhotos.length - 1;
+              return (
+                <Pressable
+                  key={photo.id}
+                  onPress={() => openLightbox(idx)}
                   style={[
-                    styles.galleryPhoto,
+                    styles.tile,
                     {
-                      height:
-                        photo.id === 'entrada'
-                          ? isDesktop
-                            ? 520
-                            : 380
-                          : isDesktop
-                          ? 440
-                          : 240,
+                      width: tileSize,
+                      height: tileSize,
                     },
                   ]}
-                  resizeMode="cover"
-                />
-              </Pressable>
-
-              <View
-                style={[
-                  styles.galleryMetaCol,
-                  isDesktop && styles.galleryMetaColDesktop,
-                ]}
-              >
-                <Text style={styles.monoEyebrow}>
-                  {String(idx + 1).padStart(2, '0')} / {photo.area.toUpperCase()}
-                </Text>
-                <Text style={styles.photoTitle}>{photo.title}</Text>
-                {Boolean(photo.description) && (
-                  <Text style={styles.photoDesc}>{photo.description}</Text>
-                )}
-                <Pressable
-                  onPress={() => setLightboxIdx(idx)}
-                  style={styles.expandLink}
                 >
-                  <Text style={styles.expandLinkText}>Ampliar foto ↗</Text>
+                  <Image
+                    source={photo.source}
+                    style={styles.tileImage}
+                    resizeMode="cover"
+                  />
+                  {isLastTile && (
+                    <Pressable
+                      onPress={() => openLightbox(0)}
+                      style={styles.viewAllBtn}
+                    >
+                      <Ionicons
+                        name="images-outline"
+                        size={14}
+                        color={Theme.colors.navy}
+                      />
+                      <Text style={styles.viewAllText}>View all</Text>
+                    </Pressable>
+                  )}
                 </Pressable>
-              </View>
-            </View>
-          ))}
-        </View>
+              );
+            })}
+          </View>
+        )}
 
-        {/* Cyclorama Care Note (visible únicamente en la pestaña Ciclorama) */}
         {activeFilter === 'ciclorama' && (
           <View style={styles.careBlock}>
             <Text style={styles.monoEyebrow}>NORMAS DE CUIDADO</Text>
@@ -161,8 +162,7 @@ export default function SpaceScreen() {
                   isDesktop && styles.careParagraphDesktop,
                 ]}
               >
-                Si necesitas el ciclorama recién pintado ("fresh white"),
-                solicítalo al reservar (+RD$1,500). Avísanos antes si entrarás
+                Avísanos antes si entrarás
                 muebles o props pesados. Daños o marcas pueden generar un cargo de
                 RD$1,000–3,000.
               </Text>
@@ -241,154 +241,54 @@ const styles = StyleSheet.create({
     fontFamily: Theme.fonts.bodySemi,
     color: Theme.colors.navy,
   },
-  galleryStack: {
-    marginTop: 52,
-    gap: 72,
-  },
-  galleryItem: {
-    gap: 24,
-  },
-  galleryItemDesktop: {
+  photoGrid: {
+    marginTop: 28,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 56,
+    flexWrap: 'wrap',
   },
-  galleryPhotoCol: {
-    width: '100%',
-  },
-  galleryPhotoColDesktop: {
-    flex: 1.45,
-  },
-  galleryPhoto: {
-    width: '100%',
-    borderRadius: Theme.radius.sm,
+  tile: {
+    overflow: 'hidden',
+    borderRadius: Theme.radius.lg,
     backgroundColor: Theme.colors.surface,
   },
-  galleryMetaCol: {
+  tileImage: {
     width: '100%',
-    paddingTop: 6,
+    height: '100%',
   },
-  galleryMetaColDesktop: {
-    flex: 0.75,
-  },
-  photoTitle: {
-    fontFamily: Theme.fonts.display,
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.6,
-    color: Theme.colors.navy,
-    marginTop: 12,
-  },
-  photoDesc: {
-    fontFamily: Theme.fonts.body,
-    fontSize: 15,
-    lineHeight: 25,
-    color: Theme.colors.textBody,
-    marginTop: 14,
-  },
-  expandLink: {
-    marginTop: 22,
-    alignSelf: 'flex-start',
-    borderBottomWidth: 1,
-    borderBottomColor: Theme.colors.navy,
-    paddingBottom: 3,
-  },
-  expandLinkText: {
-    fontFamily: Theme.fonts.mono,
-    fontSize: 12,
-    color: Theme.colors.navy,
-  },
-  specSection: {
-    marginTop: 104,
-    paddingTop: 56,
-    borderTopWidth: 1,
-    borderTopColor: Theme.colors.hairlineStrong,
-    gap: 56,
-  },
-  specSectionDesktop: {
-    flexDirection: 'row',
-    gap: 72,
-  },
-  sectionTitle: {
-    fontFamily: Theme.fonts.display,
-    fontSize: 28,
-    letterSpacing: -0.7,
-    color: Theme.colors.navy,
-    marginTop: 10,
-    marginBottom: 24,
-  },
-  specList: {
-    borderTopWidth: 1,
-    borderColor: Theme.colors.hairline,
-  },
-  specRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 18,
-    paddingVertical: 18,
-    borderBottomWidth: 1,
-    borderColor: Theme.colors.hairline,
-  },
-  specIndex: {
-    fontFamily: Theme.fonts.mono,
-    fontSize: 12,
-    color: Theme.colors.tealDark,
-  },
-  specText: {
-    flex: 1,
-    fontFamily: Theme.fonts.body,
-    fontSize: 15,
-    lineHeight: 23,
-    color: Theme.colors.textBody,
-  },
-  addonRow: {
+  viewAllBtn: {
+    position: 'absolute',
+    left: 10,
+    bottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
+    gap: 6,
+    backgroundColor: Theme.colors.white,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Theme.radius.pill,
+    borderWidth: 1,
     borderColor: Theme.colors.hairline,
   },
-  addonName: {
-    fontFamily: Theme.fonts.bodyMedium,
-    fontSize: 15,
+  viewAllText: {
+    fontFamily: Theme.fonts.bodySemi,
+    fontSize: 13,
     color: Theme.colors.navy,
   },
-  addonNote: {
+  emptyBox: {
+    marginTop: 36,
+    paddingVertical: 28,
+    borderWidth: 1,
+    borderColor: Theme.colors.hairline,
+    backgroundColor: Theme.colors.surface,
+    alignItems: 'center',
+  },
+  emptyText: {
     fontFamily: Theme.fonts.body,
-    fontSize: 12,
-    color: Theme.colors.textMuted,
-    marginTop: 3,
-  },
-  addonPrice: {
-    fontFamily: Theme.fonts.monoBold,
     fontSize: 14,
-    color: Theme.colors.navy,
-  },
-  addonStrike: {
-    fontFamily: Theme.fonts.mono,
-    fontSize: 11,
     color: Theme.colors.textMuted,
-    textDecorationLine: 'line-through',
-  },
-  primaryBtn: {
-    marginTop: 32,
-    alignSelf: 'flex-start',
-    backgroundColor: Theme.colors.navy,
-    paddingHorizontal: 26,
-    paddingVertical: 15,
-    borderRadius: Theme.radius.xs,
-  },
-  primaryBtnText: {
-    fontFamily: Theme.fonts.monoBold,
-    color: Theme.colors.white,
-    fontSize: 12,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
   },
   careBlock: {
-    marginTop: 96,
+    marginTop: 72,
     borderLeftWidth: 3,
     borderLeftColor: Theme.colors.yellow,
     paddingLeft: 24,
