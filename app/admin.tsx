@@ -6,6 +6,7 @@ import {
   RENTAL_PLANS,
   STUDIO_ADDONS,
   type ServiceCategory,
+  type SpacePhotoTag,
   type StudioAddon,
   type StudioPlan,
 } from '@/src/data/studioData';
@@ -16,11 +17,13 @@ import {
   addBlockedDate,
   createCustomAddon,
   createCustomPlan,
+  createCustomSpacePhoto,
   deleteAddonOverride,
   deleteBlockedDate,
   deleteBookingByCode,
   deleteCustomAddon,
   deleteCustomPlan,
+  deleteCustomSpacePhoto,
   deletePlanOverride,
   deleteSiteImage,
   getAdminSession,
@@ -45,6 +48,7 @@ import {
   SITE_IMAGE_SLOTS,
   type CustomAddonRow,
   type CustomPlanRow,
+  type CustomSpacePhotoRow,
 } from '@/src/services/studioContentService';
 import { Theme } from '@/src/theme/theme';
 import {
@@ -97,6 +101,14 @@ const TIME_OPTIONS = [
   510, 540, 600, 660, 720, 780, 840, 900, 960, 1020, 1080, 1140, 1200,
 ];
 
+const SPACE_PHOTO_TAGS: { id: SpacePhotoTag; label: string; defaultArea: string }[] = [
+  { id: 'all', label: 'Todo', defaultArea: 'Quarto Studio' },
+  { id: 'ciclorama', label: 'Ciclorama', defaultArea: 'Ciclorama' },
+  { id: 'estudio', label: 'Set Principal', defaultArea: 'Set Principal' },
+  { id: 'podcast', label: 'Podcast', defaultArea: 'Podcast' },
+  { id: 'lounge', label: 'Lounge y Acceso', defaultArea: 'Lounge y Acceso' },
+];
+
 function pickWebImageFile(): Promise<File | null> {
   if (Platform.OS !== 'web' || typeof document === 'undefined') {
     return Promise.resolve(null);
@@ -123,6 +135,7 @@ export default function AdminScreen() {
     addonOverrides,
     customPlans,
     customAddons,
+    customSpacePhotos,
     refreshContent,
     getSlotImageSource,
   } = useStudioContent();
@@ -211,6 +224,19 @@ export default function AdminScreen() {
     {}
   );
   const [busySlot, setBusySlot] = useState<string | null>(null);
+
+  // 3b. Add new photo to El Espacio
+  const [showNewSpacePhotoForm, setShowNewSpacePhotoForm] = useState(false);
+  const [newSpaceTag, setNewSpaceTag] = useState<SpacePhotoTag>('ciclorama');
+  const [newSpaceTitle, setNewSpaceTitle] = useState('');
+  const [newSpaceArea, setNewSpaceArea] = useState('');
+  const [newSpaceDesc, setNewSpaceDesc] = useState('');
+  const [newSpaceImageUrl, setNewSpaceImageUrl] = useState('');
+  const [uploadingSpacePhoto, setUploadingSpacePhoto] = useState(false);
+  const [creatingSpacePhoto, setCreatingSpacePhoto] = useState(false);
+  const [deletingSpacePhotoId, setDeletingSpacePhotoId] = useState<string | null>(
+    null
+  );
 
   const flash = (type: 'ok' | 'err', text: string) => {
     setStatusMsg({ type, text });
@@ -1034,6 +1060,98 @@ export default function AdminScreen() {
       );
     } finally {
       setBusySlot(null);
+    }
+  };
+
+  const handleUploadNewSpacePhoto = async () => {
+    if (Platform.OS !== 'web') {
+      flash(
+        'err',
+        'Para subir archivos desde tu dispositivo, abre /admin desde el navegador web o pega una URL.'
+      );
+      return;
+    }
+    const file = await pickWebImageFile();
+    if (!file) return;
+
+    setUploadingSpacePhoto(true);
+    setStatusMsg(null);
+    try {
+      const publicUrl = await uploadStudioImageFile(
+        file,
+        `espacio_${newSpaceTag}`
+      );
+      setNewSpaceImageUrl(publicUrl);
+      flash(
+        'ok',
+        'Foto subida. Completa el título y pulsa "Agregar foto a El Espacio".'
+      );
+    } catch (err) {
+      flash(
+        'err',
+        err instanceof Error ? err.message : 'No se pudo subir la imagen.'
+      );
+    } finally {
+      setUploadingSpacePhoto(false);
+    }
+  };
+
+  const handleCreateCustomSpacePhoto = async () => {
+    if (!newSpaceTitle.trim()) {
+      flash('err', 'Escribe un título para la foto.');
+      return;
+    }
+    if (!newSpaceImageUrl.trim()) {
+      flash('err', 'Sube una foto o pega una URL de imagen válida.');
+      return;
+    }
+    const tagMeta = SPACE_PHOTO_TAGS.find((t) => t.id === newSpaceTag);
+    const titleSnapshot = newSpaceTitle.trim();
+
+    setCreatingSpacePhoto(true);
+    setStatusMsg(null);
+    try {
+      await createCustomSpacePhoto({
+        title: titleSnapshot,
+        area: newSpaceArea.trim() || tagMeta?.defaultArea || 'El Espacio',
+        tag: newSpaceTag,
+        description: newSpaceDesc.trim(),
+        imageUrl: newSpaceImageUrl.trim(),
+      });
+      setNewSpaceTitle('');
+      setNewSpaceArea('');
+      setNewSpaceDesc('');
+      setNewSpaceImageUrl('');
+      setShowNewSpacePhotoForm(false);
+      await refreshContent();
+      flash(
+        'ok',
+        `Foto "${titleSnapshot}" agregada a El Espacio (${tagMeta?.label || newSpaceTag}).`
+      );
+    } catch (err) {
+      flash(
+        'err',
+        err instanceof Error ? err.message : 'No se pudo agregar la foto.'
+      );
+    } finally {
+      setCreatingSpacePhoto(false);
+    }
+  };
+
+  const handleDeleteCustomSpacePhoto = async (photo: CustomSpacePhotoRow) => {
+    setDeletingSpacePhotoId(photo.id);
+    setStatusMsg(null);
+    try {
+      await deleteCustomSpacePhoto(photo.id);
+      await refreshContent();
+      flash('ok', `Foto "${photo.title}" eliminada de El Espacio.`);
+    } catch (err) {
+      flash(
+        'err',
+        err instanceof Error ? err.message : 'No se pudo eliminar la foto.'
+      );
+    } finally {
+      setDeletingSpacePhotoId(null);
     }
   };
 
@@ -2600,6 +2718,233 @@ export default function AdminScreen() {
                   </Text>
                 </Pressable>
               </View>
+            </View>
+
+            {/* Add New Photos to "El Espacio" Gallery */}
+            <View style={[styles.createBox, { marginTop: 12 }]}>
+              <View style={styles.editorCardTop}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.monoEyebrow}>GALERÍA · EL ESPACIO</Text>
+                  <Text style={styles.sectionHeading}>
+                    Agregar fotos nuevas a El Espacio
+                  </Text>
+                  <Text style={styles.sectionSub}>
+                    Agrega tantas fotos como quieras para las pestañas Todo,
+                    Ciclorama, Set Principal, Podcast o Lounge y Acceso.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => setShowNewSpacePhotoForm((v) => !v)}
+                  style={styles.smallPrimaryBtn}
+                >
+                  <Text style={styles.smallPrimaryBtnText}>
+                    {showNewSpacePhotoForm
+                      ? 'Cerrar formulario'
+                      : '+ Agregar foto'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {showNewSpacePhotoForm && (
+                <View style={styles.newFormBody}>
+                  <View style={styles.fieldGroup}>
+                    <Text style={styles.fieldLabel}>
+                      PESTAÑA EN EL ESPACIO *
+                    </Text>
+                    <View style={styles.choiceRow}>
+                      {SPACE_PHOTO_TAGS.map((opt) => (
+                        <Pressable
+                          key={opt.id}
+                          onPress={() => setNewSpaceTag(opt.id)}
+                          style={[
+                            styles.choiceChip,
+                            newSpaceTag === opt.id && styles.choiceChipActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.choiceChipText,
+                              newSpaceTag === opt.id &&
+                                styles.choiceChipTextActive,
+                            ]}
+                          >
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                    <Text style={styles.editorMeta}>
+                      {newSpaceTag === 'all'
+                        ? 'Aparecerá únicamente en la pestaña "Todo".'
+                        : `Aparecerá en "Todo" y en la pestaña "${
+                            SPACE_PHOTO_TAGS.find((t) => t.id === newSpaceTag)
+                              ?.label
+                          }".`}
+                    </Text>
+                  </View>
+
+                  {Boolean(newSpaceImageUrl.trim()) && (
+                    <Image
+                      source={{ uri: newSpaceImageUrl.trim() }}
+                      style={styles.previewImg}
+                      resizeMode="cover"
+                    />
+                  )}
+
+                  <View
+                    style={[
+                      styles.inlineFields,
+                      isDesktop && styles.inlineFieldsRow,
+                    ]}
+                  >
+                    <View style={[styles.fieldGroup, isDesktop && { flex: 1.2 }]}>
+                      <Text style={styles.fieldLabel}>TÍTULO DE LA FOTO *</Text>
+                      <TextInput
+                        value={newSpaceTitle}
+                        onChangeText={setNewSpaceTitle}
+                        placeholder="Ej. Set de Fotografía Comercial"
+                        placeholderTextColor={Theme.colors.textMuted}
+                        style={styles.input}
+                      />
+                    </View>
+
+                    <View style={[styles.fieldGroup, isDesktop && { flex: 1 }]}>
+                      <Text style={styles.fieldLabel}>
+                        ETIQUETA / ÁREA (OPCIONAL)
+                      </Text>
+                      <TextInput
+                        value={newSpaceArea}
+                        onChangeText={setNewSpaceArea}
+                        placeholder={
+                          SPACE_PHOTO_TAGS.find((t) => t.id === newSpaceTag)
+                            ?.defaultArea || 'Ej. Ciclorama'
+                        }
+                        placeholderTextColor={Theme.colors.textMuted}
+                        style={styles.input}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.fieldGroup}>
+                    <Text style={styles.fieldLabel}>
+                      DESCRIPCIÓN (OPCIONAL)
+                    </Text>
+                    <TextInput
+                      value={newSpaceDesc}
+                      onChangeText={setNewSpaceDesc}
+                      placeholder="Ej. Ángulo abierto del set con iluminación continua lista para video."
+                      placeholderTextColor={Theme.colors.textMuted}
+                      multiline
+                      numberOfLines={2}
+                      style={[styles.input, { minHeight: 68 }]}
+                    />
+                  </View>
+
+                  <View style={styles.fieldGroup}>
+                    <Text style={styles.fieldLabel}>
+                      IMAGEN (SUBE UNA FOTO O PEGA URL) *
+                    </Text>
+                    <TextInput
+                      value={newSpaceImageUrl}
+                      onChangeText={setNewSpaceImageUrl}
+                      placeholder="https://... (o usa el botón Subir foto)"
+                      placeholderTextColor={Theme.colors.textMuted}
+                      autoCapitalize="none"
+                      style={styles.input}
+                    />
+                  </View>
+
+                  <View style={styles.actionRow}>
+                    <Pressable
+                      disabled={uploadingSpacePhoto}
+                      onPress={handleUploadNewSpacePhoto}
+                      style={styles.outlineBtn}
+                    >
+                      <Text style={styles.outlineBtnText}>
+                        {uploadingSpacePhoto
+                          ? 'Subiendo foto...'
+                          : 'Subir foto desde dispositivo'}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      disabled={creatingSpacePhoto || uploadingSpacePhoto}
+                      onPress={handleCreateCustomSpacePhoto}
+                      style={({ pressed }) => [
+                        styles.smallPrimaryBtn,
+                        (creatingSpacePhoto || uploadingSpacePhoto) && {
+                          opacity: 0.6,
+                        },
+                        pressed && { opacity: 0.85 },
+                      ]}
+                    >
+                      <Text style={styles.smallPrimaryBtnText}>
+                        {creatingSpacePhoto
+                          ? 'Publicando...'
+                          : 'Agregar foto a El Espacio'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+
+              {customSpacePhotos.length > 0 && (
+                <View style={styles.newFormBody}>
+                  <Text style={styles.monoEyebrow}>
+                    FOTOS ADICIONALES EN EL ESPACIO ({customSpacePhotos.length})
+                  </Text>
+                  <View
+                    style={[
+                      styles.imagesGrid,
+                      isDesktop && styles.imagesGridDesktop,
+                    ]}
+                  >
+                    {customSpacePhotos.map((photo) => {
+                      const tagLabel =
+                        SPACE_PHOTO_TAGS.find((t) => t.id === photo.tag)
+                          ?.label || photo.tag;
+                      const isDeleting = deletingSpacePhotoId === photo.id;
+                      return (
+                        <View
+                          key={photo.id}
+                          style={[
+                            styles.imageSlotCard,
+                            isDesktop && { width: '48.2%' },
+                          ]}
+                        >
+                          <Image
+                            source={{ uri: photo.image_url }}
+                            style={styles.slotPreview}
+                            resizeMode="cover"
+                          />
+                          <Text style={styles.customPillLabel}>
+                            EL ESPACIO · PESTAÑA: {tagLabel.toUpperCase()}
+                          </Text>
+                          <Text style={styles.editorTitle}>{photo.title}</Text>
+                          {Boolean(photo.description) && (
+                            <Text style={styles.editorMeta}>
+                              {photo.description}
+                            </Text>
+                          )}
+                          <View style={styles.actionRow}>
+                            <Pressable
+                              disabled={isDeleting}
+                              onPress={() =>
+                                handleDeleteCustomSpacePhoto(photo)
+                              }
+                              style={styles.deleteBtn}
+                            >
+                              <Text style={styles.deleteBtnText}>
+                                {isDeleting ? 'Eliminando...' : 'Eliminar foto'}
+                              </Text>
+                            </Pressable>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
             </View>
 
             {/* Site Image Slots */}

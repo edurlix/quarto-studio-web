@@ -5,6 +5,7 @@ import {
   STUDIO_ADDONS,
   STUDIO_PHOTOS,
   type ServiceCategory,
+  type SpacePhotoTag,
   type StudioAddon,
   type StudioPhoto,
   type StudioPlan,
@@ -63,6 +64,16 @@ export interface SiteImageRow {
   cta_label: string;
   active: boolean;
   updated_at?: string;
+}
+
+export interface CustomSpacePhotoRow {
+  id: string;
+  title: string;
+  area: string;
+  tag: SpacePhotoTag;
+  description: string;
+  image_url: string;
+  created_at?: string;
 }
 
 export interface PromoBannerConfig {
@@ -163,6 +174,7 @@ export interface DynamicStudioContent {
   addonOverrides: Record<string, AddonOverrideRow>;
   customPlans: CustomPlanRow[];
   customAddons: CustomAddonRow[];
+  customSpacePhotos: CustomSpacePhotoRow[];
   promoBanner: PromoBannerConfig | null;
 }
 
@@ -177,6 +189,7 @@ export function buildDefaultContent(): DynamicStudioContent {
     addonOverrides: {},
     customPlans: [],
     customAddons: [],
+    customSpacePhotos: [],
     promoBanner: null,
   };
 }
@@ -298,11 +311,20 @@ function mergeAddons(
   return [...mergedBase, ...customRows.map(mapCustomAddonToStudioAddon)];
 }
 
+const SPACE_TAG_DEFAULT_AREA: Record<SpacePhotoTag, string> = {
+  all: 'Quarto Studio',
+  ciclorama: 'Ciclorama',
+  estudio: 'Set Principal',
+  podcast: 'Podcast',
+  lounge: 'Lounge y Acceso',
+};
+
 function applyPhotoOverrides(
   photos: StudioPhoto[],
-  siteImages: Record<string, SiteImageRow>
+  siteImages: Record<string, SiteImageRow>,
+  customSpacePhotos: CustomSpacePhotoRow[]
 ): StudioPhoto[] {
-  return photos.map((photo) => {
+  const baseWithOverrides = photos.map((photo) => {
     const ov = siteImages[`gallery_${photo.id}`];
     if (ov && ov.active && ov.image_url.trim()) {
       return {
@@ -312,6 +334,20 @@ function applyPhotoOverrides(
     }
     return photo;
   });
+
+  const mappedCustom: StudioPhoto[] = customSpacePhotos
+    .filter((row) => Boolean(row.image_url?.trim()))
+    .map((row) => ({
+      id: row.id,
+      title: row.title,
+      area: row.area?.trim() || SPACE_TAG_DEFAULT_AREA[row.tag] || 'El Espacio',
+      tag: row.tag,
+      description: row.description || '',
+      source: { uri: row.image_url.trim() },
+      aspectRatio: 16 / 10,
+    }));
+
+  return [...baseWithOverrides, ...mappedCustom];
 }
 
 export async function fetchDynamicStudioContent(): Promise<DynamicStudioContent> {
@@ -321,34 +357,44 @@ export async function fetchDynamicStudioContent(): Promise<DynamicStudioContent>
   }
 
   try {
-    const [plansRes, addonsRes, imagesRes, customPlansRes, customAddonsRes] =
-      await Promise.all([
-        supabase
-          .from('plan_overrides')
-          .select(
-            'plan_id, price_rd, original_price_rd, badge, hidden, updated_at'
-          ),
-        supabase
-          .from('addon_overrides')
-          .select('addon_id, price_rd, original_price_rd, hidden, updated_at'),
-        supabase
-          .from('site_images')
-          .select(
-            'slot_key, image_url, title, subtitle, cta_label, active, updated_at'
-          ),
-        supabase
-          .from('custom_plans')
-          .select(
-            'id, category, name, tagline, price_rd, original_price_rd, billing_unit, min_hours, max_hours, includes, badge, accent_color, created_at'
-          )
-          .order('created_at', { ascending: true }),
-        supabase
-          .from('custom_addons')
-          .select(
-            'id, name, price_rd, original_price_rd, charge_type, note, created_at'
-          )
-          .order('created_at', { ascending: true }),
-      ]);
+    const [
+      plansRes,
+      addonsRes,
+      imagesRes,
+      customPlansRes,
+      customAddonsRes,
+      customSpacePhotosRes,
+    ] = await Promise.all([
+      supabase
+        .from('plan_overrides')
+        .select(
+          'plan_id, price_rd, original_price_rd, badge, hidden, updated_at'
+        ),
+      supabase
+        .from('addon_overrides')
+        .select('addon_id, price_rd, original_price_rd, hidden, updated_at'),
+      supabase
+        .from('site_images')
+        .select(
+          'slot_key, image_url, title, subtitle, cta_label, active, updated_at'
+        ),
+      supabase
+        .from('custom_plans')
+        .select(
+          'id, category, name, tagline, price_rd, original_price_rd, billing_unit, min_hours, max_hours, includes, badge, accent_color, created_at'
+        )
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('custom_addons')
+        .select(
+          'id, name, price_rd, original_price_rd, charge_type, note, created_at'
+        )
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('custom_space_photos')
+        .select('id, title, area, tag, description, image_url, created_at')
+        .order('created_at', { ascending: true }),
+    ]);
 
     const planOverrides: Record<string, PlanOverrideRow> = {};
     if (!plansRes.error && Array.isArray(plansRes.data)) {
@@ -381,6 +427,11 @@ export async function fetchDynamicStudioContent(): Promise<DynamicStudioContent>
         ? (customAddonsRes.data as CustomAddonRow[])
         : [];
 
+    const customSpacePhotos: CustomSpacePhotoRow[] =
+      !customSpacePhotosRes.error && Array.isArray(customSpacePhotosRes.data)
+        ? (customSpacePhotosRes.data as CustomSpacePhotoRow[])
+        : [];
+
     const promoRow = siteImages.promo_banner;
     const promoBanner: PromoBannerConfig | null =
       promoRow &&
@@ -404,12 +455,13 @@ export async function fetchDynamicStudioContent(): Promise<DynamicStudioContent>
         'podcast'
       ),
       addons: mergeAddons(STUDIO_ADDONS, addonOverrides, customAddons),
-      photos: applyPhotoOverrides(STUDIO_PHOTOS, siteImages),
+      photos: applyPhotoOverrides(STUDIO_PHOTOS, siteImages, customSpacePhotos),
       siteImages,
       planOverrides,
       addonOverrides,
       customPlans,
       customAddons,
+      customSpacePhotos,
       promoBanner,
     };
   } catch {

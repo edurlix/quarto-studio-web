@@ -498,6 +498,34 @@ create policy "allow_admin_write_site_images"
   using (true)
   with check (true);
 
+-- 8.3b Fotos adicionales de la galeria "El Espacio" creadas desde /admin
+create table if not exists public.custom_space_photos (
+  id text primary key,
+  title text not null,
+  area text not null default '',
+  tag text not null check (tag in ('all', 'ciclorama', 'estudio', 'podcast', 'lounge')),
+  description text not null default '',
+  image_url text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.custom_space_photos enable row level security;
+
+drop policy if exists "allow_public_read_custom_space_photos" on public.custom_space_photos;
+create policy "allow_public_read_custom_space_photos"
+  on public.custom_space_photos
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "allow_admin_write_custom_space_photos" on public.custom_space_photos;
+create policy "allow_admin_write_custom_space_photos"
+  on public.custom_space_photos
+  for all
+  to authenticated
+  using (true)
+  with check (true);
+
 -- 8.4 Bucket publico en Supabase Storage para subir imagenes desde /admin
 insert into storage.buckets (id, name, public)
 values ('studio-media', 'studio-media', true)

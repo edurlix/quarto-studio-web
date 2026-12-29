@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
-import type { ServiceCategory } from '@/src/data/studioData';
+import type { ServiceCategory, SpacePhotoTag } from '@/src/data/studioData';
 import { isSupabaseConfigured, supabase } from '@/src/lib/supabase';
 
 export const ADMIN_SESSION_MAX_MS = 30 * 60 * 1000; // 30 minutos máximo
@@ -521,6 +521,41 @@ export async function deleteSiteImage(slotKey: string): Promise<void> {
     .eq('slot_key', slotKey);
   if (error) {
     throw new Error(`No se pudo restaurar la imagen: ${error.message}`);
+  }
+}
+
+export async function createCustomSpacePhoto(input: {
+  title: string;
+  area: string;
+  tag: SpacePhotoTag;
+  description: string;
+  imageUrl: string;
+}): Promise<void> {
+  const client = requireSupabase();
+  const id = `space-photo-${Date.now()}`;
+  const { error } = await client.from('custom_space_photos').insert({
+    id,
+    title: input.title.trim(),
+    area: input.area.trim(),
+    tag: input.tag,
+    description: input.description.trim(),
+    image_url: input.imageUrl.trim(),
+  });
+  if (error) {
+    throw new Error(
+      `No se pudo agregar la foto a El Espacio: ${error.message}`
+    );
+  }
+}
+
+export async function deleteCustomSpacePhoto(id: string): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client
+    .from('custom_space_photos')
+    .delete()
+    .eq('id', id);
+  if (error) {
+    throw new Error(`No se pudo eliminar la foto: ${error.message}`);
   }
 }
 

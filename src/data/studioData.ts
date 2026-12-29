@@ -2,11 +2,13 @@ import type { ImageSourcePropType } from 'react-native';
 
 export type ServiceCategory = 'rental' | 'podcast';
 
+export type SpacePhotoTag = 'all' | 'ciclorama' | 'estudio' | 'podcast' | 'lounge';
+
 export interface StudioPhoto {
   id: string;
   title: string;
   area: string;
-  tag: 'ciclorama' | 'estudio' | 'podcast' | 'lounge';
+  tag: SpacePhotoTag;
   description: string;
   source: ImageSourcePropType;
   aspectRatio: number;

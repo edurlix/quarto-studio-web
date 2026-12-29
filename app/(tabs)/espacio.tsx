@@ -2,12 +2,10 @@ import { PhotoLightbox } from '@/src/components/PhotoLightbox';
 import { ScreenShell } from '@/src/components/ScreenShell';
 import { useStudioContent } from '@/src/context/StudioContentContext';
 import {
-  INCLUDED_IN_ALL_RENTALS,
-  type StudioPhoto,
+  type StudioPhoto
 } from '@/src/data/studioData';
 import { useResponsive } from '@/src/hooks/useResponsive';
 import { Theme } from '@/src/theme/theme';
-import { formatRD } from '@/src/utils/formatting';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -62,7 +60,10 @@ export default function SpaceScreen() {
             return (
               <Pressable
                 key={f.id}
-                onPress={() => setActiveFilter(f.id)}
+                onPress={() => {
+                  setActiveFilter(f.id);
+                  setLightboxIdx(null);
+                }}
                 style={[styles.filterItem, active && styles.filterItemActive]}
               >
                 <Text
@@ -121,10 +122,12 @@ export default function SpaceScreen() {
                 ]}
               >
                 <Text style={styles.monoEyebrow}>
-                  0{idx + 1} / {photo.area.toUpperCase()}
+                  {String(idx + 1).padStart(2, '0')} / {photo.area.toUpperCase()}
                 </Text>
                 <Text style={styles.photoTitle}>{photo.title}</Text>
-                <Text style={styles.photoDesc}>{photo.description}</Text>
+                {Boolean(photo.description) && (
+                  <Text style={styles.photoDesc}>{photo.description}</Text>
+                )}
                 <Pressable
                   onPress={() => setLightboxIdx(idx)}
                   style={styles.expandLink}
@@ -136,91 +139,36 @@ export default function SpaceScreen() {
           ))}
         </View>
 
-        {/* Specification Sheet: Included vs Add-ons */}
-        <View
-          style={[
-            styles.specSection,
-            isDesktop && styles.specSectionDesktop,
-          ]}
-        >
-          <View style={isDesktop ? { flex: 0.95 } : undefined}>
-            <Text style={styles.monoEyebrow}>EQUIPO BASE</Text>
-            <Text style={styles.sectionTitle}>Incluido en toda renta</Text>
-            <View style={styles.specList}>
-              {INCLUDED_IN_ALL_RENTALS.map((item, idx) => (
-                <View key={item} style={styles.specRow}>
-                  <Text style={styles.specIndex}>0{idx + 1}</Text>
-                  <Text style={styles.specText}>{item}</Text>
-                </View>
-              ))}
-            </View>
-
-            <Pressable
-              onPress={() => router.push('/reservar')}
-              style={styles.primaryBtn}
-            >
-              <Text style={styles.primaryBtnText}>Reservar espacio</Text>
-            </Pressable>
-          </View>
-
-          <View style={isDesktop ? { flex: 1.15 } : undefined}>
-            <Text style={styles.monoEyebrow}>ADICIONALES OPCIONALES</Text>
-            <Text style={styles.sectionTitle}>Iluminación y ciclorama</Text>
-            <View style={styles.specList}>
-              {addons.map((addon) => (
-                <View key={addon.id} style={styles.addonRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.addonName}>{addon.name}</Text>
-                    {addon.note && (
-                      <Text style={styles.addonNote}>{addon.note}</Text>
-                    )}
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    {addon.originalPriceRD && (
-                      <Text style={styles.addonStrike}>
-                        +{formatRD(addon.originalPriceRD)}
-                        {addon.chargeType === 'hourly' ? '/h' : ''}
-                      </Text>
-                    )}
-                    <Text style={styles.addonPrice}>
-                      +{formatRD(addon.priceRD)}
-                      {addon.chargeType === 'hourly' ? '/h' : ''}
-                    </Text>
-                  </View>
-                </View>
-              ))}
+        {/* Cyclorama Care Note (visible únicamente en la pestaña Ciclorama) */}
+        {activeFilter === 'ciclorama' && (
+          <View style={styles.careBlock}>
+            <Text style={styles.monoEyebrow}>NORMAS DE CUIDADO</Text>
+            <Text style={styles.careHeading}>Cuidado del ciclorama</Text>
+            <View style={[styles.careGrid, isDesktop && styles.careGridDesktop]}>
+              <Text
+                style={[
+                  styles.careParagraph,
+                  isDesktop && styles.careParagraphDesktop,
+                ]}
+              >
+                No arrastres stands ni equipo sobre el piso, evita cinta directa,
+                utiliza siempre calzado limpio o cubre zapatos y no pises la
+                curva.
+              </Text>
+              <Text
+                style={[
+                  styles.careParagraph,
+                  isDesktop && styles.careParagraphDesktop,
+                ]}
+              >
+                Si necesitas el ciclorama recién pintado ("fresh white"),
+                solicítalo al reservar (+RD$1,500). Avísanos antes si entrarás
+                muebles o props pesados. Daños o marcas pueden generar un cargo de
+                RD$1,000–3,000.
+              </Text>
             </View>
           </View>
-        </View>
-
-        {/* Restrained Cyclorama Care Note */}
-        <View style={styles.careBlock}>
-          <Text style={styles.monoEyebrow}>NORMAS DE CUIDADO</Text>
-          <Text style={styles.careHeading}>Cuidado del ciclorama</Text>
-          <View style={[styles.careGrid, isDesktop && styles.careGridDesktop]}>
-            <Text
-              style={[
-                styles.careParagraph,
-                isDesktop && styles.careParagraphDesktop,
-              ]}
-            >
-              No arrastres stands ni equipo sobre el piso, evita cinta directa,
-              utiliza siempre calzado limpio o cubre zapatos y no pises la
-              curva.
-            </Text>
-            <Text
-              style={[
-                styles.careParagraph,
-                isDesktop && styles.careParagraphDesktop,
-              ]}
-            >
-              Si necesitas el ciclorama recién pintado ("fresh white"),
-              solicítalo al reservar (+RD$1,500). Avísanos antes si entrarás
-              muebles o props pesados. Daños o marcas pueden generar un cargo de
-              RD$1,000–3,000.
-            </Text>
-          </View>
-        </View>
+        )}
       </View>
 
       <PhotoLightbox
