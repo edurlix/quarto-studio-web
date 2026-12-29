@@ -1,9 +1,10 @@
 import type { ServiceCategory, StudioPlan } from '@/src/data/studioData';
 import { isSupabaseConfigured, supabase } from '@/src/lib/supabase';
 import {
-  formatDateISO,
+  BOOKING_LEAD_TIME_HOURS,
   getCalendarWeekKey,
   getStudioHoursForDate,
+  isBeforeBookingLeadTime,
 } from '@/src/utils/formatting';
 
 export interface BookedSlot {
@@ -92,9 +93,6 @@ export function isSlotAvailableForDate(
   reason?: string;
 } {
   const endMinute = startMinute + durationHours * 60;
-  const now = new Date();
-  const todayISO = formatDateISO(now);
-  const currentMinuteWithBuffer = now.getHours() * 60 + now.getMinutes() + 30;
 
   const hours = getStudioHoursForDate(dateISO);
   if (!hours) {
@@ -111,11 +109,11 @@ export function isSlotAvailableForDate(
       reason: 'El bloque excede el horario de cierre del estudio.',
     };
   }
-  if (dateISO === todayISO && startMinute < currentMinuteWithBuffer) {
+  if (isBeforeBookingLeadTime(dateISO, startMinute)) {
     return {
       available: false,
       status: 'past',
-      reason: 'Esta hora ya pasó.',
+      reason: `Las sesiones se reservan con al menos ${BOOKING_LEAD_TIME_HOURS} horas de anticipación.`,
     };
   }
 
@@ -227,6 +225,14 @@ export async function createBooking(
       );
     }
     validateMonthlyCalendarWeeks(sortedSessions);
+  }
+
+  for (const session of sortedSessions) {
+    if (isBeforeBookingLeadTime(session.booking_date, session.start_minute)) {
+      throw new Error(
+        `Las sesiones se reservan con al menos ${BOOKING_LEAD_TIME_HOURS} horas de anticipación.`
+      );
+    }
   }
 
   const { error: rpcError } = await supabase.rpc('create_booking_batch', {

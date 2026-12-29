@@ -163,7 +163,7 @@ export default function AdminScreen() {
   const [busyBookingCode, setBusyBookingCode] = useState<string | null>(null);
 
   // 1. Blocked dates state
-  const initialDateISO = useMemo(() => getFirstOpenDateISO(), []);
+  const initialDateISO = useMemo(() => getFirstOpenDateISO(0), []);
   const initialDateObj = useMemo(
     () => parseDateISO(initialDateISO),
     [initialDateISO]

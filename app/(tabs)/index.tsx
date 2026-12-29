@@ -22,7 +22,11 @@ import {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { isDesktop, horizontalPadding } = useResponsive();
+  const { width, isDesktop, horizontalPadding } = useResponsive();
+  const specGap = isDesktop ? 24 : 18;
+  const specColWidth = isDesktop
+    ? undefined
+    : (Math.min(width, Theme.maxWidth) - horizontalPadding * 2 - specGap) / 2;
   const {
     rentalPlans,
     podcastPlans,
@@ -239,21 +243,26 @@ export default function HomeScreen() {
           },
         ]}
       >
-        <View style={[styles.specsBand, isDesktop && styles.specsBandDesktop]}>
-          <View style={styles.specCol}>
-            
+        <View
+          style={[
+            styles.specsBand,
+            { gap: specGap },
+            isDesktop && styles.specsBandDesktop,
+          ]}
+        >
+          <View style={[styles.specCol, specColWidth ? { width: specColWidth } : null]}>
             <Text style={styles.specLabel}>ESPACIO ESTUDIO</Text>
             <Text style={styles.specValue}>115m2</Text>
           </View>
-          <View style={styles.specCol}>
+          <View style={[styles.specCol, specColWidth ? { width: specColWidth } : null]}>
             <Text style={styles.specLabel}>RENTA DESDE</Text>
             <Text style={styles.specValue}>{formatRD(minRentalPrice)} / h</Text>
           </View>
-          <View style={styles.specCol}>
+          <View style={[styles.specCol, specColWidth ? { width: specColWidth } : null]}>
             <Text style={styles.specLabel}>MEDIDAS DEL CICLORAMA</Text>
             <Text style={styles.specValue}>4.8m x 4m</Text>
           </View>
-          <View style={styles.specCol}>
+          <View style={[styles.specCol, specColWidth ? { width: specColWidth } : null]}>
             <Text style={styles.specLabel}>INCLUIDO SIEMPRE</Text>
             <Text style={styles.specValue}>Asistente</Text>
           </View>
@@ -776,10 +785,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: Theme.colors.hairline,
     paddingVertical: 32,
-    gap: 24,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
   },
   specsBandDesktop: {
-    flexDirection: 'row',
+    flexWrap: 'nowrap',
     justifyContent: 'space-between',
     paddingVertical: 40,
   },

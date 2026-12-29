@@ -6,6 +6,8 @@ import {
   formatDateISO,
   formatMonthYearES,
   getCalendarWeekKey,
+  getStudioTodayISO,
+  parseDateISO,
 } from '@/src/utils/formatting';
 
 interface BookingCalendarProps {
@@ -14,6 +16,7 @@ interface BookingCalendarProps {
   blockedWeekKeys?: Set<string>;
   fullDayBlockedSet?: Set<string>;
   allowSelectingBlocked?: boolean;
+  minSelectableDateISO?: string;
   busyDatesSet: Set<string>;
   viewYear: number;
   viewMonth: number;
@@ -29,14 +32,15 @@ export function BookingCalendar({
   blockedWeekKeys,
   fullDayBlockedSet,
   allowSelectingBlocked = false,
+  minSelectableDateISO,
   busyDatesSet,
   viewYear,
   viewMonth,
   onChangeMonth,
   onSelectDate,
 }: BookingCalendarProps) {
-  const today = new Date();
-  const todayISO = formatDateISO(today);
+  const todayISO = getStudioTodayISO();
+  const today = parseDateISO(todayISO);
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth();
 
@@ -126,6 +130,9 @@ export function BookingCalendar({
           const iso = formatDateISO(dateObj);
           const isSunday = dateObj.getDay() === 0;
           const isPast = iso < todayISO;
+          const isBeforeMinDate = Boolean(
+            minSelectableDateISO && iso < minSelectableDateISO
+          );
           const isFullBlocked = Boolean(fullDayBlockedSet?.has(iso));
           const isSecondarySelected = secondarySet.has(iso);
           const isWeekTaken =
@@ -134,6 +141,7 @@ export function BookingCalendar({
           const disabled =
             isSunday ||
             isPast ||
+            isBeforeMinDate ||
             isWeekTaken ||
             (isFullBlocked && !allowSelectingBlocked);
           const isSelected = iso === selectedDateISO;

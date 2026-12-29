@@ -205,6 +205,15 @@ begin
       v_seen_weeks := array_append(v_seen_weeks, v_week_start);
     end if;
 
+    -- Las sesiones se reservan con al menos 24 horas de anticipacion
+    -- (hora local de Santo Domingo, UTC-4).
+    if (
+      ((v_date + make_interval(mins => v_start)) at time zone 'America/Santo_Domingo')
+      < (now() + interval '24 hours')
+    ) then
+      raise exception 'Las sesiones se reservan con al menos 24 horas de anticipación.';
+    end if;
+
     -- Validar horarios de Quarto Studio:
     -- Lunes a Viernes: 8:30 (510) - 20:00 (1200)
     -- Sabados: 9:00 (540) - 17:00 (1020)

@@ -118,26 +118,64 @@ export function getStudioHoursForDate(iso: string): {
   return STUDIO_INFO.hoursByDay.weekday;
 }
 
-export function getFirstOpenDateISO(): string {
-  const now = new Date();
-  const currentMinuteWithBuffer = now.getHours() * 60 + now.getMinutes() + 90;
+/** Clientes deben reservar con al menos 24 horas de anticipación. */
+export const BOOKING_LEAD_TIME_HOURS = 24;
+export const BOOKING_LEAD_TIME_MS = BOOKING_LEAD_TIME_HOURS * 60 * 60 * 1000;
 
-  for (let i = 0; i < 14; i++) {
-    const candidate = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + i
-    );
-    const iso = formatDateISO(candidate);
+/** Santo Domingo no cambia de horario: siempre UTC-4. */
+const STUDIO_UTC_OFFSET_HOURS = 4;
+
+export function getStudioTodayISO(nowMs: number = Date.now()): string {
+  const studio = new Date(nowMs - STUDIO_UTC_OFFSET_HOURS * 60 * 60 * 1000);
+  const year = studio.getUTCFullYear();
+  const month = (studio.getUTCMonth() + 1).toString().padStart(2, '0');
+  const day = studio.getUTCDate().toString().padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function getStudioSessionStartMs(
+  dateISO: string,
+  startMinute: number
+): number {
+  const [year, month, day] = dateISO.split('-').map(Number);
+  const hours = Math.floor(startMinute / 60);
+  const minutes = startMinute % 60;
+  return Date.UTC(
+    year,
+    (month || 1) - 1,
+    day || 1,
+    hours + STUDIO_UTC_OFFSET_HOURS,
+    minutes,
+    0,
+    0
+  );
+}
+
+export function isBeforeBookingLeadTime(
+  dateISO: string,
+  startMinute: number,
+  nowMs: number = Date.now(),
+  leadTimeMs: number = BOOKING_LEAD_TIME_MS
+): boolean {
+  return getStudioSessionStartMs(dateISO, startMinute) < nowMs + leadTimeMs;
+}
+
+export function getFirstOpenDateISO(
+  leadTimeMs: number = BOOKING_LEAD_TIME_MS
+): string {
+  const todayISO = getStudioTodayISO();
+
+  for (let i = 0; i < 21; i++) {
+    const iso = addDaysISO(todayISO, i);
     const hours = getStudioHoursForDate(iso);
     if (!hours) continue;
-    // If checking today, skip to next open day when no 1-hour slot remains
-    if (i === 0 && currentMinuteWithBuffer > hours.closeMinute) {
-      continue;
+
+    const lastOneHourStart = hours.closeMinute - 60;
+    if (!isBeforeBookingLeadTime(iso, lastOneHourStart, Date.now(), leadTimeMs)) {
+      return iso;
     }
-    return iso;
   }
-  return formatDateISO(now);
+  return todayISO;
 }
 
 export function buildWhatsAppUrl(message: string): string {

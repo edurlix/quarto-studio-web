@@ -465,6 +465,11 @@ export const INCLUDED_IN_ALL_RENTALS: string[] = [
 
 export const STUDIO_POLICIES: { title: string; detail: string }[] = [
   {
+    title: 'Anticipación para reservar',
+    detail:
+      'Las sesiones se reservan con al menos 24 horas de anticipación, según disponibilidad en el calendario.',
+  },
+  {
     title: 'Depósito para confirmar',
     detail:
       'La reserva se confirma únicamente con un depósito no reembolsable, el cual se aplica al total del servicio. Los precios mostrados no incluyen impuestos.',
@@ -501,6 +506,11 @@ export const STUDIO_POLICIES: { title: string; detail: string }[] = [
 ];
 
 export const STUDIO_FAQS: FaqItem[] = [
+  {
+    question: '¿Con cuánta anticipación debo reservar?',
+    answer:
+      'Las sesiones se reservan con al menos 24 horas de anticipación. El calendario solo muestra los horarios que cumplen ese margen.',
+  },
   {
     question: '¿Cómo se confirma mi reserva?',
     answer:
