@@ -1,4 +1,4 @@
--- Ejecutar en Supabase SQL Editor para aplicar el margen de 24 horas
+-- Ejecutar en Supabase SQL Editor para aplicar el margen de 12 horas
 -- en la funcion que guarda las reservas.
 
 create or replace function public.create_booking_batch(
@@ -61,9 +61,9 @@ begin
 
     if (
       ((v_date + make_interval(mins => v_start)) at time zone 'America/Santo_Domingo')
-      < (now() + interval '24 hours')
+      < (now() + interval '12 hours')
     ) then
-      raise exception 'Las sesiones se reservan con al menos 24 horas de anticipación.';
+      raise exception 'Las sesiones se reservan con al menos 12 horas de anticipación.';
     end if;
 
     if v_dow = 6 then

@@ -118,8 +118,8 @@ export function getStudioHoursForDate(iso: string): {
   return STUDIO_INFO.hoursByDay.weekday;
 }
 
-/** Clientes deben reservar con al menos 24 horas de anticipación. */
-export const BOOKING_LEAD_TIME_HOURS = 24;
+/** Clientes deben reservar con al menos 12 horas de anticipación. */
+export const BOOKING_LEAD_TIME_HOURS = 12;
 export const BOOKING_LEAD_TIME_MS = BOOKING_LEAD_TIME_HOURS * 60 * 60 * 1000;
 
 /** Santo Domingo no cambia de horario: siempre UTC-4. */

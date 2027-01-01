@@ -1097,7 +1097,7 @@ export default function BookingScreen() {
                       FECHA Y HORARIO
                     </Text>
                     <Text style={styles.emptySlots}>
-                      Las sesiones se reservan con al menos 24 horas de
+                      Las sesiones se reservan con al menos 12 horas de
                       anticipación.
                     </Text>
 
@@ -1187,7 +1187,7 @@ export default function BookingScreen() {
                                   {slot.available
                                     ? `→ ${formatMinuteTo12h(slot.endMinute)}`
                                     : isPast
-                                    ? 'MÍN. 24 H'
+                                    ? 'MÍN. 12 H'
                                     : 'OCUPADO'}
                                 </Text>
                               </Pressable>
@@ -1380,8 +1380,9 @@ export default function BookingScreen() {
                       <Text style={styles.policyText}>
                         Acepto las políticas de Quarto Studio: precios sin
                         impuestos, confirmación mediante depósito no
-                        reembolsable, reservas y cambios con 24 h de
-                        anticipación y cuidado del ciclorama.
+                        reembolsable, reservas con 12 h de anticipación,
+                        cambios con 24 h de anticipación y cuidado del
+                        ciclorama.
                       </Text>
                     </Pressable>
                   </View>

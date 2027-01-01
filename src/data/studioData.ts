@@ -467,7 +467,7 @@ export const STUDIO_POLICIES: { title: string; detail: string }[] = [
   {
     title: 'Anticipación para reservar',
     detail:
-      'Las sesiones se reservan con al menos 24 horas de anticipación, según disponibilidad en el calendario.',
+      'Las sesiones se reservan con al menos 12 horas de anticipación, según disponibilidad en el calendario.',
   },
   {
     title: 'Depósito para confirmar',
@@ -509,7 +509,7 @@ export const STUDIO_FAQS: FaqItem[] = [
   {
     question: '¿Con cuánta anticipación debo reservar?',
     answer:
-      'Las sesiones se reservan con al menos 24 horas de anticipación. El calendario solo muestra los horarios que cumplen ese margen.',
+      'Las sesiones se reservan con al menos 12 horas de anticipación. El calendario solo muestra los horarios que cumplen ese margen.',
   },
   {
     question: '¿Cómo se confirma mi reserva?',
