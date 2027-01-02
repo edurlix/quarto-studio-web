@@ -740,7 +740,7 @@ export default function BookingScreen() {
           <Text style={styles.syncText}>
             {slotsError
               ? 'ERROR DE CONEXIÓN AL CALENDARIO · REINTENTA O ESCRÍBENOS POR WHATSAPP'
-              : `CALENDARIO EN VIVO · DISPONIBILIDAD EN TIEMPO REAL`}
+              : `VERIFICA LA DISPONIBILIDAD Y RESERVA AHORA`}
           </Text>
           {slotsError && (
             <Pressable onPress={loadCalendarSlots}>
